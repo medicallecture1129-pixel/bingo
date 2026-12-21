@@ -20,7 +20,8 @@ button.alt{background:#ffffff22;box-shadow:none}
 button.green{background:linear-gradient(135deg,#00b894,#00cec9)}
 button:disabled{opacity:.45}
 .code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;background:#00000050;border-radius:16px;padding:12px;margin:10px 0}
-.board{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:14px 0}
+.board{display:grid;grid-template-columns:repeat(var(--n,5),1fr);gap:7px;margin:14px 0}
+.sizeRow{display:flex;gap:9px;margin:10px 0}.sizeRow button{flex:1}.sizeRow button.sel{outline:3px solid #ffd32a}
 .cell{aspect-ratio:1;border-radius:14px;background:#ffffff1c;border:2px solid #ffffff2e;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,6vw,30px);font-weight:800;position:relative;cursor:pointer;user-select:none}
 .cell.empty{opacity:.5;font-size:18px}
 .cell.called{background:#ff3d7733;border-color:#ff3d77;color:#ffb3c8}
@@ -51,7 +52,7 @@ small{opacity:.8}
 <body>
 <div class="wrap">
 <h1><span style="background:#ff3d77">B</span><span style="background:#ff7a18">I</span><span style="background:#ffd32a;color:#333">N</span><span style="background:#00b894">G</span><span style="background:#0984e3">O</span></h1>
-<div class="sub">৫×৫ বোর্ড · ১–২৫ সংখ্যা · আগে ৫ পয়েন্ট = BINGO!</div>
+<div class="sub">৫×৫ / ৬×৬ / ৭×৭ বোর্ড · ১০ জন পর্যন্ত বন্ধু · সারি/কলাম/কর্ণে পয়েন্ট</div>
 <div id="app"></div>
 </div>
 
@@ -75,23 +76,29 @@ signInAnonymously(getAuth(app)).catch(()=>{}); // anonymous auth বন্ধ �
 
 const $ = id => document.getElementById(id);
 const BN = n => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
-const LINES = [];
-for (let r=0;r<5;r++) LINES.push([0,1,2,3,4].map(c=>r*5+c));
-for (let c=0;c<5;c++) LINES.push([0,1,2,3,4].map(r=>r*5+c));
-LINES.push([0,6,12,18,24],[4,8,12,16,20]);
-
-function points(board, called){
+function linesFor(n){
+  const L=[];
+  for(let r=0;r<n;r++) L.push(Array.from({length:n},(_,c)=>r*n+c));
+  for(let c=0;c<n;c++) L.push(Array.from({length:n},(_,r)=>r*n+c));
+  L.push(Array.from({length:n},(_,i)=>i*n+i), Array.from({length:n},(_,i)=>i*n+(n-1-i)));
+  return L;
+}
+const sizeOf = st => (st && st.size) || 5;      // পুরনো room-এ size না থাকলে ৫×৫
+const maxOf = st => sizeOf(st)*sizeOf(st);       // ২৫ / ৩৬ / ৪৯
+function points(board, called, size){
+  const n=size||Math.round(Math.sqrt(board.length))||5;
   const set = new Set(called); let p=0; const done=[];
-  LINES.forEach(line=>{ if(line.every(i=>set.has(board[i]))){p++;done.push(line);} });
+  linesFor(n).forEach(line=>{ if(line.every(i=>set.has(board[i]))){p++;done.push(line);} });
   return {p, done};
 }
 // কে কখন ৫ পয়েন্ট পেল — called-এর ক্রম থেকে হিসাব, সব ফোনে একই ফল
-function placements(players, called){
+function placements(players, called, size){
+  const win=size||5;
   const res=[]; const placed=new Set();
   for(let k=1;k<=called.length;k++){
     const prefix=called.slice(0,k);
     players.forEach(pl=>{
-      if(!placed.has(pl.id) && points(pl.board,prefix).p>=5){
+      if(!placed.has(pl.id) && points(pl.board,prefix,win).p>=win){
         placed.add(pl.id); res.push({id:pl.id,name:pl.name,place:res.length+1,atCall:k});
       }
     });
@@ -103,7 +110,7 @@ const myId = localStorage.getItem('bingoId') || (()=>{const id='p'+Math.random()
 
 let mode=null; // 'online' | 'local'
 let roomCode=null, room=null, unsub=null;
-let myBoard=Array(25).fill(0), selNum=null, ready=false;
+let myBoard=Array(25).fill(0), selNum=null, ready=false, selSize=5;
 let local=null; // {players, called, turnIndex, setupIndex, status}
 
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -113,12 +120,15 @@ function home(err){
   ${err?`<div class="err">${esc(err)}</div>`:''}
   <div class="card">
     <input id="name" placeholder="তোমার নাম লেখো" maxlength="20" value="${esc(localStorage.getItem('bingoName')||'')}">
+    <div style="text-align:center;font-weight:700;margin-top:6px">বোর্ডের আকার বাছো (Room বানানোর জন্য)</div>
+    <div class="sizeRow">${[5,6,7].map(n=>`<button type="button" class="alt sizeBtn ${selSize===n?'sel':''}" data-size="${n}">${BN(n)}×${BN(n)}<br><small>১–${BN(n*n)} · জিততে ${BN(n)} পয়েন্ট</small></button>`).join('')}</div>
     <button id="create">🎲 নতুন Room বানাও</button>
     <input id="joinCode" placeholder="বন্ধুর Room Code" maxlength="6" style="text-transform:uppercase;letter-spacing:4px">
     <button id="join" class="green">🚪 Room-এ ঢোকো</button>
     <button id="localBtn" class="alt">📱 এক ফোনে পালা করে খেলো (Demo)</button>
-    <small>সবাই নিজের বোর্ডে ১–২৫ নিজের মতো বসাবে। পালা করে একজন সংখ্যা ডাকবে, সবার বোর্ডে কেটে যাবে। সারি/কলাম/কর্ণ পুরো কাটলে ১ পয়েন্ট — আগে ৫ পয়েন্ট পেলেই BINGO!</small>
+    <small>এক Room-এ ১০ জন পর্যন্ত বন্ধু খেলতে পারবে, সবার বোর্ড একই আকারের হবে। সবাই সংখ্যা নিজের মতো বসাবে। পালা করে একজন সংখ্যা ডাকবে, সবার বোর্ডে কেটে যাবে। সারি/কলাম/কর্ণ পুরো কাটলে ১ পয়েন্ট — ৫×৫-এ আগে ৫, ৬×৬-এ আগে ৬, ৭×৭-এ আগে ৭ পয়েন্ট পেলেই জয়!</small>
   </div>`;
+  document.querySelectorAll('.sizeBtn').forEach(b=>b.onclick=()=>{selSize=+b.dataset.size;home(err);});
   $('create').onclick=()=>startOnline(true);
   $('join').onclick=()=>startOnline(false);
   $('localBtn').onclick=startLocal;
@@ -134,8 +144,8 @@ async function startOnline(create){
     if(create){
       roomCode=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');
       await setDoc(doc(db,'bingoRooms',roomCode),{
-        hostId:myId,status:'lobby',called:[],turnIndex:0,createdAt:Date.now(),
-        players:[{id:myId,name,board:Array(25).fill(0),ready:false}]
+        hostId:myId,status:'lobby',called:[],turnIndex:0,createdAt:Date.now(),size:selSize,
+        players:[{id:myId,name,board:Array(selSize*selSize).fill(0),ready:false}]
       });
     }else{
       roomCode=$('joinCode').value.trim().toUpperCase();
@@ -145,10 +155,12 @@ async function startOnline(create){
       const data=snap.data();
       if(data.status!=='lobby' && !data.players.some(p=>p.id===myId)){home('এই Room-এ খেলা শুরু হয়ে গেছে।');return;}
       if(!data.players.some(p=>p.id===myId)){
-        await updateDoc(doc(db,'bingoRooms',roomCode),{players:arrayUnion({id:myId,name,board:Array(25).fill(0),ready:false})});
+        if(data.players.length>=10){home('এই Room ভরে গেছে — সর্বোচ্চ ১০ জন খেলতে পারে।');return;}
+        const sz=data.size||5;
+        await updateDoc(doc(db,'bingoRooms',roomCode),{players:arrayUnion({id:myId,name,board:Array(sz*sz).fill(0),ready:false})});
       }
     }
-    mode='online'; myBoard=Array(25).fill(0); ready=false; selNum=null;
+    mode='online'; myBoard=Array((create?selSize:5)**2).fill(0); ready=false; selNum=null;
     if(unsub) unsub();
     unsub=onSnapshot(doc(db,'bingoRooms',roomCode),s=>{ if(s.exists()){room=s.data();render();} },
       e=>home('সংযোগে সমস্যা: '+e.message+' — আবার চেষ্টা করো, অথবা Demo মোডে খেলো।'));
@@ -158,12 +170,12 @@ async function startOnline(create){
 }
 function startLocal(){
   const name=getName(); if(!name) return;
-  const count=parseInt(prompt('কয়জন খেলবে? (২–৬)','2'))||2;
-  const n=Math.min(6,Math.max(2,count));
-  const players=[{id:'L0',name,board:Array(25).fill(0),ready:false}];
-  for(let i=1;i<n;i++) players.push({id:'L'+i,name:prompt((i+1)+' নম্বর খেলোয়াড়ের নাম:','বন্ধু '+(i+1))||('বন্ধু '+(i+1)),board:Array(25).fill(0),ready:false});
-  mode='local'; local={players,called:[],turnIndex:0,setupIndex:0,status:'setup'};
-  myBoard=Array(25).fill(0); selNum=null; render();
+  const count=parseInt(prompt('কয়জন খেলবে? (২–১০)','2'))||2;
+  const n=Math.min(10,Math.max(2,count));
+  const players=[{id:'L0',name,board:Array(selSize*selSize).fill(0),ready:false}];
+  for(let i=1;i<n;i++) players.push({id:'L'+i,name:prompt((i+1)+' নম্বর খেলোয়াড়ের নাম:','বন্ধু '+(i+1))||('বন্ধু '+(i+1)),board:Array(selSize*selSize).fill(0),ready:false});
+  mode='local'; local={players,called:[],turnIndex:0,setupIndex:0,status:'setup',size:selSize};
+  myBoard=Array(selSize*selSize).fill(0); selNum=null; render();
 }
 function me(){ return mode==='online' ? room.players.find(p=>p.id===myId) : local.players[local.setupIndex]; }
 function state(){ return mode==='online' ? room : local; }
@@ -190,34 +202,42 @@ async function callNumber(num){
   }else{ local.called.push(num); local.turnIndex=next; render(); }
 }
 
-function boardHTML(board, called, clickable){
-  const {done}=points(board,called);
+function boardHTML(board, called, clickable, size){
+  const sz=size||Math.round(Math.sqrt(board.length))||5;
+  const {done}=points(board,called,sz);
   const lineCells=new Set(done.flat());
-  return `<div class="board">${board.map((n,i)=>{
+  const fs=sz===7?'clamp(15px,4.5vw,22px)':sz===6?'clamp(17px,5vw,26px)':'';
+  return `<div class="board" style="--n:${sz}">${board.map((n,i)=>{
     const isCalled=n&&called.includes(n);
-    return `<div class="cell ${!n?'empty':''} ${isCalled?'called':''} ${lineCells.has(i)?'line':''} ${clickable&&n&&!isCalled?'callable':''}" data-i="${i}">${n?BN(n):'·'}</div>`;
+    return `<div class="cell ${!n?'empty':''} ${isCalled?'called':''} ${lineCells.has(i)?'line':''} ${clickable&&n&&!isCalled?'callable':''}" data-i="${i}" ${fs?`style="font-size:${fs}"`:''}>${n?BN(n):'·'}</div>`;
   }).join('')}</div>`;
 }
-function lettersHTML(p){
-  const cols=['#ff3d77','#ff7a18','#ffd32a','#00b894','#0984e3'];
-  return `<div class="letters">${'BINGO'.split('').map((l,i)=>`<span class="${i<p?'on':''}" style="${i<p?'background:'+cols[i]:''}">${l}</span>`).join('')}</div>`;
+function lettersHTML(p,size){
+  const sz=size||5;
+  const cols=['#ff3d77','#ff7a18','#ffd32a','#00b894','#0984e3','#6c5ce7','#e84393'];
+  const word=('BINGO'+'!'.repeat(sz-5)).split('');
+  const dim=sz===7?'42px':'52px';
+  return `<div class="letters">${word.map((l,i)=>`<span class="${i<p?'on':''}" style="width:${dim};height:${dim};${i<p?'background:'+cols[i%cols.length]:''}">${l}</span>`).join('')}</div>`;
 }
 function playersHTML(st, called){
-  const places=placements(st.players,called);
+  const sz=sizeOf(st);
+  const places=placements(st.players,called,sz);
   return st.players.map((p,i)=>{
-    const pts=points(p.board,called).p;
+    const pts=points(p.board,called,sz).p;
     const pl=places.find(x=>x.id===p.id);
     return `<div class="player ${st.status==='playing'&&st.turnIndex===i?'turn':''}">
       <span>${st.status==='playing'&&st.turnIndex===i?'👉':''} ${esc(p.name)} ${mode==='online'&&p.id===myId?'(তুমি)':''} ${st.hostId===p.id?'👑':''}</span>
       ${pl?`<span class="badge">${BN(pl.place)} নম্বর 🏆</span>`:''}
       ${st.status!=='playing'?`<span class="badge" style="background:${p.ready?'#00e5a0':'#ffffff55'}">${p.ready?'Ready ✓':'বোর্ড সাজাচ্ছে…'}</span>`:''}
-      <span class="pts">${BN(Math.min(pts,5))}/৫</span></div>`;
+      <span class="pts">${BN(Math.min(pts,sz))}/${BN(sz)}</span></div>`;
   }).join('');
 }
 
 function render(){
   const st=state(); if(!st) return;
   const called=st.called||[];
+  const SZ=sizeOf(st), MAX=SZ*SZ;
+  if(myBoard.length!==MAX && (st.status==='lobby'||st.status==='setup') && !myBoard.some(n=>n)) myBoard=Array(MAX).fill(0);
   // ---- Setup / Lobby ----
   if(st.status==='lobby'||st.status==='setup'){
     const cur = mode==='local' ? local.players[local.setupIndex] : me();
@@ -226,16 +246,16 @@ function render(){
     $('app').innerHTML=`
     ${mode==='online'?`<div class="card"><div style="text-align:center">বন্ধুদের এই Code দাও:</div><div class="code">${roomCode}</div>
       <button class="alt" id="share">📤 Code শেয়ার করো</button></div>`:''}
-    <div class="card"><b>খেলোয়াড় (${BN(st.players.length)} জন)</b>${playersHTML(st,called)}</div>
+    <div class="card"><b>খেলোয়াড় (${BN(st.players.length)}/১০ জন) · বোর্ড ${BN(SZ)}×${BN(SZ)} · জিততে ${BN(SZ)} পয়েন্ট</b>${playersHTML(st,called)}</div>
     <div class="card">
-      <div class="msg">${mode==='local'?esc(cur.name)+', তোমার বোর্ড সাজাও':'তোমার বোর্ড সাজাও'} (${BN(filled)}/২৫)</div>
+      <div class="msg">${mode==='local'?esc(cur.name)+', তোমার বোর্ড সাজাও':'তোমার বোর্ড সাজাও'} (${BN(filled)}/${BN(MAX)})</div>
       <small>নিচের সংখ্যায় চাপ দাও, তারপর বোর্ডের ঘরে চাপ দাও। ভুল হলে ঘরে আবার চাপ দিলে উঠে যাবে।</small>
-      ${boardHTML(myBoard,[],false)}
-      <div class="nums">${Array.from({length:25},(_,i)=>i+1).map(n=>`<div class="num ${selNum===n?'sel':''} ${myBoard.includes(n)?'used':''}" data-n="${n}">${BN(n)}</div>`).join('')}</div>
+      ${boardHTML(myBoard,[],false,SZ)}
+      <div class="nums">${Array.from({length:MAX},(_,i)=>i+1).map(n=>`<div class="num ${selNum===n?'sel':''} ${myBoard.includes(n)?'used':''}" data-n="${n}">${BN(n)}</div>`).join('')}</div>
       <div class="row"><button class="alt" id="shuffle">🔀 এলোমেলো বসাও</button><button class="alt" id="clear">🗑 মুছো</button></div>
       ${mode==='local'
-        ? `<button id="readyBtn" class="green" ${filled<25?'disabled':''}>${local.setupIndex<local.players.length-1?'পরের জনের বোর্ড ➡':'খেলা শুরু করো 🎉'}</button>`
-        : `<button id="readyBtn" class="green" ${filled<25?'disabled':''}>${ready?'Ready ✓ (আবার বদলাতে চাইলে বোর্ডে চাপ দাও)':'আমি Ready ✓'}</button>
+        ? `<button id="readyBtn" class="green" ${filled<MAX?'disabled':''}>${local.setupIndex<local.players.length-1?'পরের জনের বোর্ড ➡':'খেলা শুরু করো 🎉'}</button>`
+        : `<button id="readyBtn" class="green" ${filled<MAX?'disabled':''}>${ready?'Ready ✓ (আবার বদলাতে চাইলে বোর্ডে চাপ দাও)':'আমি Ready ✓'}</button>
            ${room.hostId===myId?`<button id="startBtn" ${st.players.length>=2&&st.players.every(p=>p.ready)?'':'disabled'}>🎉 খেলা শুরু করো (${BN(st.players.filter(p=>p.ready).length)}/${BN(st.players.length)} Ready)</button>`:'<div class="msg">Host খেলা শুরু করলে শুরু হবে…</div>'}`}
     </div>`;
     document.querySelectorAll('.num').forEach(el=>el.onclick=()=>{selNum=+el.dataset.n;render();});
@@ -246,8 +266,8 @@ function render(){
       if(mode==='online'&&ready){ready=false;}
       render();
     });
-    $('shuffle').onclick=()=>{myBoard=shuffle(Array.from({length:25},(_,i)=>i+1));selNum=null;render();};
-    $('clear').onclick=()=>{myBoard=Array(25).fill(0);selNum=null;render();};
+    $('shuffle').onclick=()=>{myBoard=shuffle(Array.from({length:MAX},(_,i)=>i+1));selNum=null;render();};
+    $('clear').onclick=()=>{myBoard=Array(MAX).fill(0);selNum=null;render();};
     const shareBtn=$('share');
     if(shareBtn) shareBtn.onclick=()=>{
       const text=`BINGO খেলতে এসো! Room Code: ${roomCode}\n${location.href}`;
@@ -256,7 +276,7 @@ function render(){
     $('readyBtn').onclick=async()=>{
       if(mode==='local'){
         await saveMyBoard(true);
-        if(local.setupIndex<local.players.length-1){local.setupIndex++;myBoard=Array(25).fill(0);selNum=null;alert(local.players[local.setupIndex].name+', এবার তোমার বোর্ড সাজাও। আগের জন তাকাবে না! 🙈');render();}
+        if(local.setupIndex<local.players.length-1){local.setupIndex++;myBoard=Array(MAX).fill(0);selNum=null;alert(local.players[local.setupIndex].name+', এবার তোমার বোর্ড সাজাও। আগের জন তাকাবে না! 🙈');render();}
         else hostStart();
       }else{ ready=true; await saveMyBoard(true); render(); }
     };
@@ -264,19 +284,19 @@ function render(){
     return;
   }
   // ---- Playing / Finished ----
-  const places=placements(st.players,called);
-  const finished = places.length>=st.players.length || called.length>=25;
+  const places=placements(st.players,called,SZ);
+  const finished = places.length>=st.players.length || called.length>=MAX;
   const turnPlayer=st.players[st.turnIndex];
   const viewer = mode==='online' ? me() : turnPlayer;
   const myTurn = mode==='local' ? true : (turnPlayer && turnPlayer.id===myId);
-  const myPts=points(viewer.board,called).p;
+  const myPts=points(viewer.board,called,SZ).p;
   $('app').innerHTML=`
-  ${finished?`<div class="card win">🎉 খেলা শেষ! 🎉<br>${places.map(p=>`${BN(p.place)}. ${esc(p.name)} ${p.place===1?'🏆':''}`).join('<br>')||'কেউ ৫ পয়েন্ট পায়নি'}
+  ${finished?`<div class="card win">🎉 খেলা শেষ! 🎉<br>${places.map(p=>`${BN(p.place)}. ${esc(p.name)} ${p.place===1?'🏆':''}`).join('<br>')||'কেউ '+BN(SZ)+' পয়েন্ট পায়নি'}
     <button id="again">🔄 আবার খেলো</button></div>`
   :`<div class="msg">${myTurn?'👉 তোমার পালা! বোর্ডের একটা সংখ্যায় চাপ দাও':mode==='local'?'👉 '+esc(turnPlayer.name)+'-এর পালা — ফোনটা তাকে দাও':'⏳ '+esc(turnPlayer.name)+' সংখ্যা ডাকছে…'}</div>`}
-  ${lettersHTML(Math.min(myPts,5))}
-  <div style="text-align:center"><b>${mode==='online'?'তোমার বোর্ড':esc(viewer.name)+'-এর বোর্ড'}</b> · পয়েন্ট ${BN(Math.min(myPts,5))}/৫</div>
-  ${boardHTML(viewer.board,called,myTurn&&!finished)}
+  ${lettersHTML(Math.min(myPts,SZ),SZ)}
+  <div style="text-align:center"><b>${mode==='online'?'তোমার বোর্ড':esc(viewer.name)+'-এর বোর্ড'}</b> · পয়েন্ট ${BN(Math.min(myPts,SZ))}/${BN(SZ)}</div>
+  ${boardHTML(viewer.board,called,myTurn&&!finished,SZ)}
   <div class="card"><b>সবাই</b>${playersHTML(st,called)}</div>
   <div class="card"><b>ডাকা সংখ্যা (${BN(called.length)}):</b><div class="hist" style="margin-top:8px">${called.map(n=>`<span>${BN(n)}</span>`).join('')||'<small>এখনো ডাকা হয়নি</small>'}</div></div>
   ${mode==='online'?`<button class="alt" id="leave">Room ছাড়ো</button>`:''}`;
@@ -290,8 +310,8 @@ function render(){
   if(again) again.onclick=async()=>{
     if(mode==='online'&&room.hostId===myId){
       await updateDoc(doc(db,'bingoRooms',roomCode),{status:'lobby',called:[],turnIndex:0,
-        players:room.players.map(p=>({...p,ready:false,board:Array(25).fill(0)}))});
-      myBoard=Array(25).fill(0);ready=false;
+        players:room.players.map(p=>({...p,ready:false,board:Array(MAX).fill(0)}))});
+      myBoard=Array(MAX).fill(0);ready=false;
     }else if(mode==='local'){ startLocal(); }
     else alert('Host আবার খেলা শুরু করবে।');
   };
