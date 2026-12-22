@@ -47,18 +47,30 @@ button:disabled{opacity:.45}
 .err{background:#ff3d7733;border:1px solid #ff3d77;border-radius:14px;padding:12px;margin:10px 0;text-align:center}
 .win{text-align:center;font-size:26px;font-weight:900;line-height:1.7}
 small{opacity:.8}
+#callbar{display:none}
+.callBtns{display:flex;gap:8px;flex-wrap:wrap}
+.callBtns button{flex:1;min-width:100px;padding:12px 8px;font-size:16px}
+.callBtns button.off{background:#555;box-shadow:none}
+.callBtns button.hang{background:linear-gradient(135deg,#e84118,#c0392b)}
+.videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:10px 0}
+.tile{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4}
+.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.tile .nm{position:absolute;left:0;right:0;bottom:0;background:#000a;padding:3px 7px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .st{position:absolute;top:5px;right:7px;font-size:15px;text-shadow:0 1px 4px #000}
+.callNote{font-size:13px;opacity:.85;text-align:center;margin-top:4px}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1><span style="background:#ff3d77">B</span><span style="background:#ff7a18">I</span><span style="background:#ffd32a;color:#333">N</span><span style="background:#00b894">G</span><span style="background:#0984e3">O</span></h1>
 <div class="sub">৫×৫ / ৬×৬ / ৭×৭ বোর্ড · ১০ জন পর্যন্ত বন্ধু · সারি/কলাম/কর্ণে পয়েন্ট</div>
+<div id="callbar" class="card"></div>
 <div id="app"></div>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 // MedAtlas-এর public Firebase web config — Bingo room আলাদা 'bingoRooms' collection-এ
@@ -116,6 +128,7 @@ let local=null; // {players, called, turnIndex, setupIndex, status}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 function home(err){
+  const cb=$('callbar'); if(cb) cb.style.display='none';
   $('app').innerHTML = `
   ${err?`<div class="err">${esc(err)}</div>`:''}
   <div class="card">
@@ -126,7 +139,7 @@ function home(err){
     <input id="joinCode" placeholder="বন্ধুর Room Code" maxlength="6" style="text-transform:uppercase;letter-spacing:4px">
     <button id="join" class="green">🚪 Room-এ ঢোকো</button>
     <button id="localBtn" class="alt">📱 এক ফোনে পালা করে খেলো (Demo)</button>
-    <small>এক Room-এ ১০ জন পর্যন্ত বন্ধু খেলতে পারবে, সবার বোর্ড একই আকারের হবে। সবাই সংখ্যা নিজের মতো বসাবে। পালা করে একজন সংখ্যা ডাকবে, সবার বোর্ডে কেটে যাবে। সারি/কলাম/কর্ণ পুরো কাটলে ১ পয়েন্ট — ৫×৫-এ আগে ৫, ৬×৬-এ আগে ৬, ৭×৭-এ আগে ৭ পয়েন্ট পেলেই জয়!</small>
+    <small>এক Room-এ ১০ জন পর্যন্ত বন্ধু খেলতে পারবে, সবার বোর্ড একই আকারের হবে। সবাই সংখ্যা নিজের মতো বসাবে। পালা করে একজন সংখ্যা ডাকবে, সবার বোর্ডে কেটে যাবে। Room-এ ঢুকলে Voice/Video Call-এ বন্ধুদের সাথে কথা বলতে বলতেই খেলতে পারবে। সারি/কলাম/কর্ণ পুরো কাটলে ১ পয়েন্ট — ৫×৫-এ আগে ৫, ৬×৬-এ আগে ৬, ৭×৭-এ আগে ৭ পয়েন্ট পেলেই জয়!</small>
   </div>`;
   document.querySelectorAll('.sizeBtn').forEach(b=>b.onclick=()=>{selSize=+b.dataset.size;home(err);});
   $('create').onclick=()=>startOnline(true);
@@ -233,7 +246,251 @@ function playersHTML(st, called){
   }).join('');
 }
 
+// ================= Voice/Video Call (WebRTC mesh, Firestore signaling) =================
+// Signaling room doc-এর ভিতরেই (callPeers + signals field) — আলাদা collection/rule লাগে না।
+// Non-trickle ICE: gathering শেষ হলে পুরো SDP একবারে পাঠানো হয়, Firestore write কম।
+const RTC_CFG={iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'},
+  // TURN দরকার হলে এখানে নিজের TURN server বসাও (কড়া NAT/মোবাইল নেটওয়ার্কে লাগতে পারে):
+  // {urls:'turn:YOUR_TURN_HOST:3478',username:'USER',credential:'PASS'},
+]};
+let localStream=null, inCall=false, callSession=null, micOn=true, camOn=true, heartbeat=null;
+const peers=new Map(); // peerId -> {pc, stream, makingOffer, answeredFor}
+const handledSignals=new Set();
+
+function callPeers(){
+  const all=(room&&room.callPeers)||{}; const out={};
+  Object.entries(all).forEach(([id,v])=>{
+    if(id===myId||!v.ts||Date.now()-v.ts<180000) out[id]=v; // ৩ মিনিট heartbeat না এলে ghost ধরে বাদ
+  });
+  return out;
+}
+function myName(){ const m=room&&room.players.find(p=>p.id===myId); return m?m.name:'আমি'; }
+
+async function publishPresence(){
+  if(mode!=='online'||!roomCode) return;
+  await updateDoc(doc(db,'bingoRooms',roomCode),{
+    ['callPeers.'+myId]:{name:myName(),mic:micOn,cam:camOn,session:callSession,ts:Date.now()}
+  }).catch(()=>{});
+}
+async function joinCall(withVideo){
+  if(inCall) return;
+  const others=Object.keys(callPeers()).filter(id=>id!==myId);
+  if(others.length>=6){alert('Call-এ সর্বোচ্চ ৬ জন থাকতে পারবে (বেশি হলে সবার ফোনে চাপ পড়ে)।');return;}
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true,noiseSuppression:true},
+      video:withVideo?{facingMode:'user',width:{ideal:480},height:{ideal:640}}:false
+    });
+  }catch(e){
+    alert('Mic/Camera পাওয়া যায়নি। Browser-এর permission-এ Allow দাও, তারপর আবার চেষ্টা করো। ('+e.message+')');
+    return;
+  }
+  micOn=true; camOn=!!withVideo; inCall=true;
+  callSession=Math.random().toString(36).slice(2,10);
+  await publishPresence();
+  clearInterval(heartbeat);
+  heartbeat=setInterval(()=>{ if(inCall) publishPresence(); },45000);
+  renderCallBar(); syncPeers();
+}
+async function leaveCall(){
+  if(!inCall) return;
+  inCall=false; clearInterval(heartbeat);
+  peers.forEach(({pc})=>{try{pc.close()}catch(e){}});
+  peers.clear();
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
+  if(mode==='online'&&roomCode){
+    await updateDoc(doc(db,'bingoRooms',roomCode),{['callPeers.'+myId]:deleteField()}).catch(()=>{});
+  }
+  renderCallBar();
+}
+function toggleMic(){
+  if(!localStream) return;
+  micOn=!micOn;
+  localStream.getAudioTracks().forEach(t=>t.enabled=micOn);
+  publishPresence(); renderCallBar();
+}
+async function toggleCam(){
+  if(!localStream) return;
+  const vt=localStream.getVideoTracks()[0];
+  if(vt){ camOn=!camOn; vt.enabled=camOn; }
+  else{
+    try{
+      const vs=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:640}}});
+      const track=vs.getVideoTracks()[0];
+      localStream.addTrack(track); camOn=true;
+      // সব peer-কে নতুন track পাঠাও + renegotiate (initiator-রাই offer করবে; অন্যরা request পাঠাবে)
+      peers.forEach((entry,pid)=>{
+        entry.pc.addTrack(track,localStream);
+        if(myId<pid) makeOffer(pid,entry);
+        else sendSignal(pid,{type:'renegotiate'});
+      });
+    }catch(e){alert('Camera পাওয়া যায়নি: '+e.message);return;}
+  }
+  publishPresence(); renderCallBar();
+}
+function waitIce(pc){
+  return new Promise(res=>{
+    if(pc.iceGatheringState==='complete') return res();
+    const to=setTimeout(res,3500);
+    pc.addEventListener('icegatheringstatechange',()=>{
+      if(pc.iceGatheringState==='complete'){clearTimeout(to);res();}
+    });
+  });
+}
+async function sendSignal(to,payload){
+  const key=myId+'__'+to;
+  await updateDoc(doc(db,'bingoRooms',roomCode),{
+    ['signals.'+key]:{from:myId,to,fromSession:callSession,
+      toSession:(callPeers()[to]||{}).session||'',ts:Date.now(),
+      seq:Math.random().toString(36).slice(2,10),...payload}
+  }).catch(()=>{});
+}
+function getPeer(pid){
+  if(peers.has(pid)) return peers.get(pid);
+  const pc=new RTCPeerConnection(RTC_CFG);
+  const entry={pc,stream:new MediaStream(),answeredFor:null};
+  peers.set(pid,entry);
+  if(localStream) localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.ontrack=e=>{
+    e.streams[0].getTracks().forEach(t=>{ if(!entry.stream.getTracks().includes(t)) entry.stream.addTrack(t); });
+    renderCallBar();
+  };
+  pc.onconnectionstatechange=()=>{
+    if(['failed','closed'].includes(pc.connectionState)){
+      // একবার ICE restart চেষ্টা (শুধু initiator)
+      if(pc.connectionState==='failed'&&inCall&&myId<pid&&!entry.restarted){
+        entry.restarted=true; makeOffer(pid,entry,true);
+      }
+    }
+    renderCallBar();
+  };
+  return entry;
+}
+async function makeOffer(pid,entry,restart){
+  try{
+    const offer=await entry.pc.createOffer(restart?{iceRestart:true}:{});
+    await entry.pc.setLocalDescription(offer);
+    await waitIce(entry.pc);
+    await sendSignal(pid,{type:'offer',sdp:entry.pc.localDescription.sdp});
+  }catch(e){console.warn('offer',e);}
+}
+async function handleSignal(sig){
+  if(!inCall||sig.to!==myId||handledSignals.has(sig.seq)) return;
+  if(sig.toSession&&sig.toSession!==callSession) return; // পুরনো session-এর signal
+  const fromPresence=callPeers()[sig.from];
+  if(!fromPresence||fromPresence.session!==sig.fromSession) return;
+  handledSignals.add(sig.seq);
+  const entry=getPeer(sig.from);
+  try{
+    if(sig.type==='offer'){
+      if(entry.answeredFor===sig.seq) return;
+      entry.answeredFor=sig.seq;
+      await entry.pc.setRemoteDescription({type:'offer',sdp:sig.sdp});
+      const ans=await entry.pc.createAnswer();
+      await entry.pc.setLocalDescription(ans);
+      await waitIce(entry.pc);
+      await sendSignal(sig.from,{type:'answer',sdp:entry.pc.localDescription.sdp});
+      renderCallBar();
+    }else if(sig.type==='answer'){
+      if(entry.pc.signalingState==='have-local-offer')
+        await entry.pc.setRemoteDescription({type:'answer',sdp:sig.sdp});
+      renderCallBar();
+    }else if(sig.type==='renegotiate'){
+      if(myId<sig.from) makeOffer(sig.from,entry);
+    }
+  }catch(e){console.warn('signal',e);}
+}
+function syncPeers(){
+  if(mode!=='online'||!room) return;
+  const present=callPeers();
+  // signal process
+  Object.values(room.signals||{}).forEach(handleSignal);
+  if(!inCall){renderCallBar();return;}
+  // যারা call ছেড়েছে তাদের peer বন্ধ
+  [...peers.keys()].forEach(pid=>{
+    if(!present[pid]){try{peers.get(pid).pc.close()}catch(e){} peers.delete(pid);}
+  });
+  // নতুনদের সাথে connect — ছোট id offer করে (glare এড়াতে)
+  Object.keys(present).filter(id=>id!==myId).forEach(pid=>{
+    const entry=getPeer(pid);
+    if(myId<pid&&entry.pc.signalingState==='stable'&&!entry.pc.remoteDescription&&!entry.offerSentFor){
+      entry.offerSentFor=present[pid].session;
+      makeOffer(pid,entry);
+    }
+    if(entry.offerSentFor&&entry.offerSentFor!==present[pid].session){
+      // বন্ধু আবার join করেছে — নতুন করে connect
+      try{entry.pc.close()}catch(e){} peers.delete(pid);
+      const e2=getPeer(pid);
+      if(myId<pid){e2.offerSentFor=present[pid].session;makeOffer(pid,e2);}
+    }
+  });
+  renderCallBar();
+}
+function tileHTML(id,name,stream,mic,cam,state){
+  const hasVideo=stream&&stream.getVideoTracks().some(t=>t.enabled!==false&&t.readyState==='live');
+  return `<div class="tile">
+    ${stream?`<video data-vid="${id}" autoplay playsinline ${id===myId?'muted':''}></video>`:''}
+    <div class="st">${mic?'':'🔇'}${cam?'':' 📷✕'}${state&&state!=='connected'?' ⏳':''}</div>
+    <div class="nm">${esc(name)}${id===myId?' (তুমি)':''}</div></div>`;
+}
+let lastCallSig='';
+function renderCallBar(){
+  const bar=$('callbar'); if(!bar) return;
+  if(mode!=='online'||!room){bar.style.display='none';lastCallSig='';return;}
+  bar.style.display='block';
+  const sig=JSON.stringify([inCall,micOn,camOn,
+    Object.entries(callPeers()).map(([id,v])=>[id,v.name,v.mic,v.cam,v.session,
+      peers.has(id)?peers.get(id).pc.connectionState:'',
+      peers.has(id)?peers.get(id).stream.getTracks().map(t=>t.id+t.readyState).join(','):''])]);
+  if(sig===lastCallSig) return;
+  lastCallSig=sig;
+  const present=callPeers();
+  const inCallCount=Object.keys(present).length;
+  if(!inCall){
+    bar.innerHTML=`<div style="text-align:center;font-weight:800;margin-bottom:6px">📞 বন্ধুদের সাথে কথা বলো ${inCallCount?`· ${BN(inCallCount)} জন call-এ আছে`:''}</div>
+    <div class="callBtns">
+      <button id="joinVoice" class="green">🎙 Voice Call</button>
+      <button id="joinVideo">🎥 Video Call</button>
+    </div>
+    <div class="callNote">খেলতে খেলতেই কথা হবে — সংখ্যা ডাকলে সাথে সাথে সবার বোর্ডে কেটে যাবে।</div>`;
+    $('joinVoice').onclick=()=>joinCall(false);
+    $('joinVideo').onclick=()=>joinCall(true);
+    return;
+  }
+  const tiles=[tileHTML(myId,myName(),localStream,micOn,camOn,'connected')];
+  Object.keys(present).filter(id=>id!==myId).forEach(pid=>{
+    const entry=peers.get(pid);
+    tiles.push(tileHTML(pid,present[pid].name||'বন্ধু',entry?entry.stream:null,
+      present[pid].mic!==false,present[pid].cam!==false,
+      entry?entry.pc.connectionState:'new'));
+  });
+  bar.innerHTML=`<div class="videos">${tiles.join('')}</div>
+  <div class="callBtns">
+    <button id="micBtn" class="${micOn?'alt':'off'}">${micOn?'🎙 Mic চালু':'🔇 Mic বন্ধ'}</button>
+    <button id="camBtn" class="${camOn?'alt':'off'}">${camOn?'🎥 Camera চালু':'📷 Camera বন্ধ'}</button>
+    <button id="hangBtn" class="hang">📴 Call ছাড়ো</button>
+  </div>`;
+  // stream বসাও (innerHTML-এ srcObject বসে না)
+  document.querySelectorAll('video[data-vid]').forEach(v=>{
+    const id=v.dataset.vid;
+    const stream=id===myId?localStream:(peers.get(id)||{}).stream;
+    if(stream&&v.srcObject!==stream){v.srcObject=stream;v.play().catch(()=>{});}
+  });
+  $('micBtn').onclick=toggleMic;
+  $('camBtn').onclick=toggleCam;
+  $('hangBtn').onclick=leaveCall;
+}
+window.addEventListener('beforeunload',()=>{
+  if(inCall&&mode==='online'&&roomCode){
+    // best-effort presence মোছা
+    updateDoc(doc(db,'bingoRooms',roomCode),{['callPeers.'+myId]:deleteField()}).catch(()=>{});
+  }
+});
+
 function render(){
+  if(mode==='online') syncPeers();
   const st=state(); if(!st) return;
   const called=st.called||[];
   const SZ=sizeOf(st), MAX=SZ*SZ;
@@ -316,7 +573,7 @@ function render(){
     else alert('Host আবার খেলা শুরু করবে।');
   };
   const leave=$('leave');
-  if(leave) leave.onclick=()=>{ if(unsub)unsub(); room=null;roomCode=null;mode=null;home(); };
+  if(leave) leave.onclick=async()=>{ await leaveCall(); if(unsub)unsub(); room=null;roomCode=null;mode=null;home(); };
   if(finished && places.length && !render._celebrated){ render._celebrated=true; }
   if(!finished) render._celebrated=false;
 }
