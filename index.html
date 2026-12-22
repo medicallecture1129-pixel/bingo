@@ -252,8 +252,17 @@ function playersHTML(st, called){
 const RTC_CFG={iceServers:[
   {urls:'stun:stun.l.google.com:19302'},
   {urls:'stun:stun1.l.google.com:19302'},
-  // TURN দরকার হলে এখানে নিজের TURN server বসাও (কড়া NAT/মোবাইল নেটওয়ার্কে লাগতে পারে):
-  // {urls:'turn:YOUR_TURN_HOST:3478',username:'USER',credential:'PASS'},
+  // Free TURN relay (Open Relay Project / Metered) — কড়া NAT/CGNAT (SIM-এর মোবাইল নেট)-এ
+  // সরাসরি connection না হলে call এই relay দিয়ে যাবে। Public shared credentials, best-effort:
+  // official free tier (20 GB/মাস) নিজের Metered account-এর API key দিয়ে পাওয়া যায়;
+  // এই public credential কখনো বন্ধ হয়ে গেলে নিজের account-এর credential এখানে বসাতে হবে।
+  // 80/443 port + TCP/TLS variant রাখা হয়েছে যাতে UDP বন্ধ থাকলেও relay পাওয়া যায়।
+  {urls:[
+    'turn:openrelay.metered.ca:80',
+    'turn:openrelay.metered.ca:443',
+    'turn:openrelay.metered.ca:443?transport=tcp',
+    'turns:openrelay.metered.ca:443?transport=tcp',
+  ],username:'openrelayproject',credential:'openrelayproject'},
 ]};
 let localStream=null, inCall=false, callSession=null, micOn=true, camOn=true, heartbeat=null;
 const peers=new Map(); // peerId -> {pc, stream, makingOffer, answeredFor}
