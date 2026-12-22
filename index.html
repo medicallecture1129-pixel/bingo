@@ -6,58 +6,80 @@
 <title>BINGO — বন্ধুদের সাথে খেলো</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:system-ui,'Noto Sans Bengali',sans-serif;background:linear-gradient(160deg,#1a1033,#2d1b4e 55%,#123);color:#fff;min-height:100vh}
-.wrap{max-width:520px;margin:0 auto;padding:16px 14px 40px}
-h1{text-align:center;font-size:42px;letter-spacing:6px;margin:10px 0 2px}
-h1 span{display:inline-block;width:52px;height:52px;line-height:52px;border-radius:50%;margin:0 2px;font-size:30px;color:#fff;box-shadow:0 4px 14px #0008}
-.sub{text-align:center;opacity:.85;margin-bottom:18px}
-.card{background:#ffffff14;border:1px solid #ffffff2a;border-radius:20px;padding:18px;margin:14px 0;backdrop-filter:blur(6px)}
-input{width:100%;padding:15px;border-radius:14px;border:2px solid #ffffff33;background:#00000040;color:#fff;font-size:18px;margin:8px 0;text-align:center}
-input::placeholder{color:#ffffff88}
-button{border:0;border-radius:14px;padding:15px 18px;font-size:18px;font-weight:700;cursor:pointer;width:100%;margin:7px 0;color:#fff;background:linear-gradient(135deg,#ff7a18,#ff3d77);box-shadow:0 5px 16px #0007}
-button:active{transform:scale(.98)}
-button.alt{background:#ffffff22;box-shadow:none}
-button.green{background:linear-gradient(135deg,#00b894,#00cec9)}
-button:disabled{opacity:.45}
-.code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;background:#00000050;border-radius:16px;padding:12px;margin:10px 0}
+:root{--pink:#ff3d77;--orange:#ff7a18;--yellow:#ffd32a;--green:#00c98a;--blue:#2f9bff;--ink:#fff}
+body{margin:0;font-family:system-ui,'Noto Sans Bengali',sans-serif;color:var(--ink);min-height:100vh;
+background:
+ radial-gradient(600px 400px at 15% -5%,#ff3d7755,transparent 60%),
+ radial-gradient(700px 500px at 90% 0%,#2f9bff55,transparent 60%),
+ radial-gradient(600px 600px at 50% 110%,#7c3aed66,transparent 60%),
+ linear-gradient(165deg,#12082e,#1d0f45 55%,#0b1e3a);
+background-attachment:fixed}
+.wrap{max-width:520px;margin:0 auto;padding:18px 14px 44px}
+h1{text-align:center;margin:8px 0 4px;display:flex;justify-content:center;gap:7px}
+h1 span{width:56px;height:56px;line-height:56px;border-radius:50%;font-size:31px;font-weight:900;color:#fff;text-align:center;
+box-shadow:inset -6px -8px 14px #00000045,inset 5px 7px 12px #ffffff55,0 8px 18px #00000066;animation:bob 2.6s ease-in-out infinite}
+h1 span:nth-child(2){animation-delay:.15s}h1 span:nth-child(3){animation-delay:.3s}h1 span:nth-child(4){animation-delay:.45s}h1 span:nth-child(5){animation-delay:.6s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.sub{text-align:center;opacity:.88;margin:6px 0 16px;font-size:15px;line-height:1.55}
+.card{background:linear-gradient(160deg,#ffffff1f,#ffffff0d);border:1px solid #ffffff2e;border-radius:24px;padding:18px;margin:14px 0;
+backdrop-filter:blur(10px);box-shadow:0 14px 34px #0000004d}
+.cardTitle{font-weight:900;font-size:17px;margin-bottom:10px}
+input{width:100%;padding:15px;border-radius:16px;border:2px solid #ffffff30;background:#00000045;color:#fff;font-size:18px;margin:8px 0;text-align:center;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus{border-color:var(--yellow);box-shadow:0 0 0 4px #ffd32a33}
+input::placeholder{color:#ffffff7d}
+button{border:0;border-radius:16px;padding:15px 16px;font-size:17px;font-weight:800;cursor:pointer;width:100%;margin:7px 0;color:#fff;
+background:linear-gradient(135deg,var(--orange),var(--pink));box-shadow:0 8px 20px #ff3d7750,inset 0 1px 0 #ffffff66;transition:transform .08s,filter .15s;font-family:inherit}
+button:hover{filter:brightness(1.07)}button:active{transform:scale(.97)}
+button.alt{background:#ffffff1c;box-shadow:inset 0 0 0 1px #ffffff2e}
+button.green{background:linear-gradient(135deg,#00b894,#00cec9);box-shadow:0 8px 20px #00b89445,inset 0 1px 0 #ffffff66}
+button.blue{background:linear-gradient(135deg,#2f9bff,#6c5ce7);box-shadow:0 8px 20px #2f9bff45,inset 0 1px 0 #ffffff66}
+button:disabled{opacity:.42;box-shadow:none}
+.code{font-size:42px;font-weight:900;letter-spacing:9px;text-align:center;background:#00000055;border:1px dashed #ffffff45;border-radius:18px;padding:12px 6px 12px 15px;margin:10px 0}
+.qrBox{background:#fff;border-radius:20px;padding:14px;width:fit-content;margin:12px auto 6px;box-shadow:0 10px 26px #00000055}
+.qrBox img,.qrBox canvas,.qrBox table{display:block}
+.qrHint{text-align:center;font-size:14px;opacity:.9;line-height:1.55}
+.joinBanner{background:linear-gradient(135deg,#00b89440,#2f9bff40);border:1px solid #00e5a077;border-radius:18px;padding:13px;text-align:center;font-weight:800;margin:12px 0;line-height:1.6}
 .board{display:grid;grid-template-columns:repeat(var(--n,5),1fr);gap:7px;margin:14px 0}
-.sizeRow{display:flex;gap:9px;margin:10px 0}.sizeRow button{flex:1}.sizeRow button.sel{outline:3px solid #ffd32a}
-.cell{aspect-ratio:1;border-radius:14px;background:#ffffff1c;border:2px solid #ffffff2e;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,6vw,30px);font-weight:800;position:relative;cursor:pointer;user-select:none}
-.cell.empty{opacity:.5;font-size:18px}
-.cell.called{background:#ff3d7733;border-color:#ff3d77;color:#ffb3c8}
-.cell.called::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(34px,10vw,52px);color:#ff3d77;font-weight:900;text-shadow:0 2px 8px #000}
-.cell.line{background:#ffd32a;color:#5b4300;border-color:#ffd32a}
+.sizeRow{display:flex;gap:9px;margin:10px 0}.sizeRow button{flex:1;padding:12px 4px;font-size:16px}.sizeRow button.sel{outline:3px solid var(--yellow);background:linear-gradient(135deg,#6c5ce7,#2f9bff)}
+.cell{aspect-ratio:1;border-radius:16px;background:linear-gradient(160deg,#ffffff26,#ffffff12);border:2px solid #ffffff2e;display:flex;align-items:center;justify-content:center;
+font-size:clamp(20px,6vw,30px);font-weight:900;position:relative;cursor:pointer;user-select:none;box-shadow:0 5px 12px #00000035,inset 0 1px 0 #ffffff40;transition:transform .08s}
+.cell:active{transform:scale(.94)}
+.cell.empty{opacity:.45;font-size:18px}
+.cell.called{background:#ff3d7738;border-color:var(--pink);color:#ffb3c8}
+.cell.called::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(34px,10vw,52px);color:var(--pink);font-weight:900;text-shadow:0 2px 8px #000}
+.cell.line{background:linear-gradient(160deg,#ffe259,#ffa751);color:#5b4300;border-color:var(--yellow)}
 .cell.line::after{color:#e84118}
-.cell.callable{border-color:#00e5a0;box-shadow:0 0 0 2px #00e5a055}
-.nums{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:10px 0}
-.num{width:46px;height:46px;border-radius:50%;background:#ffffff22;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;cursor:pointer;border:2px solid transparent}
-.num.sel{background:#ffd32a;color:#333;border-color:#fff;transform:scale(1.12)}
-.num.used{opacity:.25;pointer-events:none}
-.letters{display:flex;justify-content:center;gap:8px;margin:12px 0}
-.letters span{width:52px;height:52px;border-radius:50%;background:#ffffff1a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;opacity:.4}
-.letters span.on{opacity:1;color:#fff;box-shadow:0 0 18px #ffd32a88;transform:scale(1.08)}
-.player{display:flex;align-items:center;gap:10px;background:#00000035;border-radius:14px;padding:11px 13px;margin:8px 0;font-size:17px}
-.player.turn{outline:2px solid #00e5a0}
+.cell.callable{border-color:#00e5a0;box-shadow:0 0 0 3px #00e5a04d,0 5px 12px #00000035}
+.nums{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:12px 0}
+.num{width:46px;height:46px;border-radius:50%;background:linear-gradient(160deg,#ffffff30,#ffffff14);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;cursor:pointer;border:2px solid #ffffff22;box-shadow:inset -3px -4px 8px #00000035,inset 3px 4px 8px #ffffff35}
+.num.sel{background:linear-gradient(160deg,#ffe259,#ffa751);color:#333;border-color:#fff;transform:scale(1.14)}
+.num.used{opacity:.22;pointer-events:none}
+.letters{display:flex;justify-content:center;gap:8px;margin:14px 0}
+.letters span{width:52px;height:52px;border-radius:50%;background:#ffffff18;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;opacity:.38;box-shadow:inset -4px -5px 10px #00000040,inset 4px 5px 10px #ffffff30}
+.letters span.on{opacity:1;color:#fff;box-shadow:0 0 20px #ffd32a80,inset -4px -5px 10px #00000040;transform:scale(1.09)}
+.player{display:flex;align-items:center;gap:9px;background:#00000038;border:1px solid #ffffff1c;border-radius:16px;padding:11px 13px;margin:8px 0;font-size:16px;flex-wrap:wrap}
+.player.turn{outline:2px solid #00e5a0;background:#00e5a01c}
 .player .pts{margin-left:auto;font-weight:900;font-size:20px}
-.badge{background:#ffd32a;color:#333;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
+.badge{background:var(--yellow);color:#333;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800}
 .hist{display:flex;flex-wrap:wrap;gap:6px}
-.hist span{background:#ff3d77;border-radius:999px;padding:4px 11px;font-weight:800}
+.hist span{background:linear-gradient(135deg,var(--orange),var(--pink));border-radius:999px;padding:4px 11px;font-weight:800;box-shadow:0 4px 10px #00000040}
 .row{display:flex;gap:9px}.row button{flex:1}
-.msg{text-align:center;font-size:18px;font-weight:700;margin:12px 0;min-height:26px}
-.err{background:#ff3d7733;border:1px solid #ff3d77;border-radius:14px;padding:12px;margin:10px 0;text-align:center}
-.win{text-align:center;font-size:26px;font-weight:900;line-height:1.7}
-small{opacity:.8}
+.msg{text-align:center;font-size:18px;font-weight:800;margin:12px 0;min-height:26px;line-height:1.55}
+.err{background:#ff3d7733;border:1px solid var(--pink);border-radius:16px;padding:12px;margin:10px 0;text-align:center}
+.win{text-align:center;font-size:25px;font-weight:900;line-height:1.75}
+small{opacity:.82;line-height:1.6}
 #callbar{display:none}
 .callBtns{display:flex;gap:8px;flex-wrap:wrap}
-.callBtns button{flex:1;min-width:100px;padding:12px 8px;font-size:16px}
+.callBtns button{flex:1;min-width:100px;padding:12px 8px;font-size:15px}
 .callBtns button.off{background:#555;box-shadow:none}
 .callBtns button.hang{background:linear-gradient(135deg,#e84118,#c0392b)}
 .videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:10px 0}
-.tile{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4}
+.tile{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:3/4;border:1px solid #ffffff2e}
 .tile video{width:100%;height:100%;object-fit:cover;display:block}
-.tile .nm{position:absolute;left:0;right:0;bottom:0;background:#000a;padding:3px 7px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .nm{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000c);padding:14px 7px 4px;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .st{position:absolute;top:5px;right:7px;font-size:15px;text-shadow:0 1px 4px #000}
-.callNote{font-size:13px;opacity:.85;text-align:center;margin-top:4px}
+.callNote{font-size:13px;opacity:.85;text-align:center;margin-top:4px;line-height:1.55}
+@media(max-width:380px){h1 span{width:48px;height:48px;line-height:48px;font-size:27px}.code{font-size:34px;letter-spacing:7px}}
 </style>
 </head>
 <body>
@@ -68,6 +90,7 @@ small{opacity:.8}
 <div id="app"></div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -124,6 +147,19 @@ let mode=null; // 'online' | 'local'
 let roomCode=null, room=null, unsub=null;
 let myBoard=Array(25).fill(0), selNum=null, ready=false, selSize=5;
 let local=null; // {players, called, turnIndex, setupIndex, status}
+// QR / link দিয়ে join: ?room=CODE (বা #room=CODE)
+const pendingRoom=((new URLSearchParams(location.search).get('room')||'')
+  ||(location.hash.match(/room=([A-Za-z0-9]+)/)||[])[1]||'').toUpperCase().slice(0,6);
+const joinUrl=code=>location.origin+location.pathname+'?room='+code;
+function drawQR(el,code){
+  const url=joinUrl(code);
+  try{
+    if(window.QRCode){ el.innerHTML=''; new QRCode(el,{text:url,width:196,height:196,correctLevel:QRCode.CorrectLevel.M}); return; }
+    throw 0;
+  }catch(e){
+    el.innerHTML='<img width="196" height="196" alt="Room QR" src="https://api.qrserver.com/v1/create-qr-code/?size=196x196&margin=0&data='+encodeURIComponent(url)+'">';
+  }
+}
 
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
@@ -131,12 +167,13 @@ function home(err){
   const cb=$('callbar'); if(cb) cb.style.display='none';
   $('app').innerHTML = `
   ${err?`<div class="err">${esc(err)}</div>`:''}
+  ${pendingRoom?`<div class="joinBanner">🎉 বন্ধু তোমাকে Room <b>${esc(pendingRoom)}</b>-এ ডেকেছে!<br><small>নাম লিখে নিচের সবুজ বাটনে চাপ দিলেই ঢুকে যাবে।</small></div>`:''}
   <div class="card">
     <input id="name" placeholder="তোমার নাম লেখো" maxlength="20" value="${esc(localStorage.getItem('bingoName')||'')}">
     <div style="text-align:center;font-weight:700;margin-top:6px">বোর্ডের আকার বাছো (Room বানানোর জন্য)</div>
     <div class="sizeRow">${[5,6,7].map(n=>`<button type="button" class="alt sizeBtn ${selSize===n?'sel':''}" data-size="${n}">${BN(n)}×${BN(n)}<br><small>১–${BN(n*n)} · জিততে ${BN(n)} পয়েন্ট</small></button>`).join('')}</div>
     <button id="create">🎲 নতুন Room বানাও</button>
-    <input id="joinCode" placeholder="বন্ধুর Room Code" maxlength="6" style="text-transform:uppercase;letter-spacing:4px">
+    <input id="joinCode" placeholder="বন্ধুর Room Code" maxlength="6" value="${esc(pendingRoom)}" style="text-transform:uppercase;letter-spacing:4px">
     <button id="join" class="green">🚪 Room-এ ঢোকো</button>
     <button id="localBtn" class="alt">📱 এক ফোনে পালা করে খেলো (Demo)</button>
     <small>এক Room-এ ১০ জন পর্যন্ত বন্ধু খেলতে পারবে, সবার বোর্ড একই আকারের হবে। সবাই সংখ্যা নিজের মতো বসাবে। পালা করে একজন সংখ্যা ডাকবে, সবার বোর্ডে কেটে যাবে। Room-এ ঢুকলে Voice/Video Call-এ বন্ধুদের সাথে কথা বলতে বলতেই খেলতে পারবে। সারি/কলাম/কর্ণ পুরো কাটলে ১ পয়েন্ট — ৫×৫-এ আগে ৫, ৬×৬-এ আগে ৬, ৭×৭-এ আগে ৭ পয়েন্ট পেলেই জয়!</small>
@@ -510,8 +547,11 @@ function render(){
     if(mode==='online' && cur && cur.ready && myBoard.every(n=>n)) { /* ready view below */ }
     const filled=myBoard.filter(n=>n).length;
     $('app').innerHTML=`
-    ${mode==='online'?`<div class="card"><div style="text-align:center">বন্ধুদের এই Code দাও:</div><div class="code">${roomCode}</div>
-      <button class="alt" id="share">📤 Code শেয়ার করো</button></div>`:''}
+    ${mode==='online'?`<div class="card"><div class="cardTitle" style="text-align:center">👥 বন্ধুদের ডাকো</div>
+      <div class="qrHint">বন্ধুকে এই QR scan করতে বলো —<br>scan করলেই সরাসরি Room-এ ঢুকে যাবে!</div>
+      <div class="qrBox" id="roomQR"></div>
+      <div style="text-align:center"><small>অথবা Room Code দাও:</small></div><div class="code">${roomCode}</div>
+      <div class="row"><button class="blue" id="share">📤 Link শেয়ার</button><button class="alt" id="copyLink">🔗 Link কপি</button></div></div>`:''}
     <div class="card"><b>খেলোয়াড় (${BN(st.players.length)}/১০ জন) · বোর্ড ${BN(SZ)}×${BN(SZ)} · জিততে ${BN(SZ)} পয়েন্ট</b>${playersHTML(st,called)}</div>
     <div class="card">
       <div class="msg">${mode==='local'?esc(cur.name)+', তোমার বোর্ড সাজাও':'তোমার বোর্ড সাজাও'} (${BN(filled)}/${BN(MAX)})</div>
@@ -534,10 +574,18 @@ function render(){
     });
     $('shuffle').onclick=()=>{myBoard=shuffle(Array.from({length:MAX},(_,i)=>i+1));selNum=null;render();};
     $('clear').onclick=()=>{myBoard=Array(MAX).fill(0);selNum=null;render();};
+    const qrEl=$('roomQR'); if(qrEl) drawQR(qrEl,roomCode);
     const shareBtn=$('share');
-    if(shareBtn) shareBtn.onclick=()=>{
-      const text=`BINGO খেলতে এসো! Room Code: ${roomCode}\n${location.href}`;
-      if(navigator.share) navigator.share({text}); else {navigator.clipboard?.writeText(text);alert('Code কপি হয়েছে: '+roomCode);}
+    if(shareBtn) shareBtn.onclick=async()=>{
+      const url=joinUrl(roomCode);
+      const text=`BINGO খেলতে এসো! 🎲 Room Code: ${roomCode}`;
+      if(navigator.share){ try{await navigator.share({title:'BINGO',text,url});}catch(e){} }
+      else { await navigator.clipboard?.writeText(text+'\n'+url).catch(()=>{}); alert('Link কপি হয়েছে! বন্ধুকে পাঠিয়ে দাও।'); }
+    };
+    const copyBtn=$('copyLink');
+    if(copyBtn) copyBtn.onclick=async()=>{
+      await navigator.clipboard?.writeText(joinUrl(roomCode)).catch(()=>{});
+      copyBtn.textContent='✓ কপি হয়েছে'; setTimeout(()=>{copyBtn.textContent='🔗 Link কপি';},1800);
     };
     $('readyBtn').onclick=async()=>{
       if(mode==='local'){
@@ -587,6 +635,10 @@ function render(){
   if(!finished) render._celebrated=false;
 }
 home();
+if(pendingRoom){
+  if(localStorage.getItem('bingoName')) startOnline(false);   // QR scan -> সরাসরি Room-এ
+  else setTimeout(()=>$('name')?.focus(),300);
+}
 </script>
 </body>
 </html>
